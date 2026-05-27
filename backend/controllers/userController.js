@@ -4,8 +4,12 @@ import User from '../models/UserModel.js';
 // @route   GET /api/users
 // @access  Private/Admin
 const getUsers = async (req, res) => {
-    const users = await User.find({}).select('-password'); // Find all users, exclude passwords
-    res.json(users);
+    try {
+        const users = await User.find({}).select('-password');
+        res.json(users);
+    } catch (error) {
+        res.status(500).json({ message: 'Server Error' });
+    }
 };
 
 export { getUsers };
