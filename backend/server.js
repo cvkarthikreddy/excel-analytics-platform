@@ -1,36 +1,58 @@
 import express from "express";
 import dotenv from "dotenv";
+import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import mongoSanitize from "express-mongo-sanitize";
 import connectDB from "./config/db.js";
 import fileRoutes from "./routes/fileRoutes.js";
-import adminRoutes from './routes/adminRoutes.js'; // <-- Add this import
+import adminRoutes from './routes/adminRoutes.js';
 import authRoutes from "./routes/authRoutes.js";
-// +++ IMPORT THE NEW USER (ADMIN) ROUTES +++
 import userRoutes from "./routes/userRoutes.js";
 
-// Load environment variables from .env file
 dotenv.config();
 
-// Connect to the database
 connectDB();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// ===== Middleware =====
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// ===== Security Middleware =====
+app.use(helmet());
 
-app.use('/api/admin', adminRoutes); // <-- Add this line
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",")
+  : ["http://localhost:5173"];
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  })
+);
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { message: "Too many requests, please try again later." },
+});
+app.use("/api/auth", authLimiter);
+
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(mongoSanitize());
+
 // ===== Application Routes =====
+app.use('/api/admin', adminRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/files", fileRoutes);
-// +++ CONNECT THE NEW ADMIN ROUTES TO THE APP +++
 app.use("/api/users", userRoutes);
 
 // ===== Error Handling Middleware =====
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).send('Something broke!');
+  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  res.status(statusCode).json({
+    message: process.env.NODE_ENV === "production" ? "Internal server error" : err.message,
+  });
 });
 
 // Start the server

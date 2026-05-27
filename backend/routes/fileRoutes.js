@@ -6,9 +6,24 @@ import File from '../models/FileModel.js';
 
 const router = express.Router();
 
-// Use memory storage to handle the file as a buffer
+const ALLOWED_MIMETYPES = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
+  'application/vnd.ms-excel', // .xls
+  'text/csv',
+];
+
 const storage = multer.memoryStorage();
-const upload = multer({ storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIMETYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only Excel (.xlsx, .xls) and CSV files are allowed.'), false);
+    }
+  },
+});
 
 /**
  * @desc    Upload a new file, parse it, and save to DB
